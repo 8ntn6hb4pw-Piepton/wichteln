@@ -61,8 +61,16 @@ button,input,textarea{font:inherit;color:inherit}
   </div>
   <div class="chips" id="chips2"></div>
   <div class="row">
-    <button class="btn alt" id="back">← Zurück</button>
     <button class="btn alt" id="reveal">Aufdecken</button>
+  </div>
+</section>
+
+<section id="ask" class="hide">
+  <h1 id="askName"></h1>
+  <p class="sub">Danach ist dein Name auf diesem Gerät fest.</p>
+  <div class="row">
+    <button class="btn" id="yes">Ja, das bin ich</button>
+    <button class="btn alt" id="no">← Nein</button>
   </div>
 </section>
 
@@ -115,15 +123,23 @@ function chips(el){
   add('💶 Budget',data.b);add('🎄 Bescherung am',fmtDate(data.d));
 }
 
-function show(id){for(const s of ['pick','draw','setup'])$(s).classList.toggle('hide',s!==id);window.scrollTo(0,0)}
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const key=()=>'wichteln-'+location.hash.slice(1,48);
+let asking=-1;
+function ask(i){asking=i;$('askName').textContent='Bist du '+data.n[i]+'?';show('ask')}
+$('yes').onclick=()=>{store.set(key(),String(asking));openDraw(asking)};
+$('no').onclick=()=>show('pick');
+function show(id){for(const s of ['pick','draw','setup','ask'])$(s).classList.toggle('hide',s!==id);window.scrollTo(0,0)}
 
 function route(){
   data=dec(location.hash.slice(1));
   if(!data){show('setup');return}
+  const mine=parseInt(store.get(key()),10);
+  if(mine>=0&&mine<data.n.length){openDraw(mine);return}
   chips($('chips'));
   const box=$('names');box.textContent='';
   data.n.map((n,i)=>[n,i]).sort((a,b)=>a[0].localeCompare(b[0],'de')).forEach(([n,i])=>{
-    const b=document.createElement('button');b.className='name';b.textContent=n;b.onclick=()=>openDraw(i);box.append(b)});
+    const b=document.createElement('button');b.className='name';b.textContent=n;b.onclick=()=>ask(i);box.append(b)});
   show('pick');
 }
 
@@ -161,7 +177,6 @@ function openDraw(i){
   done=false;moves=0;cv.style.opacity='1';cv.style.pointerEvents='';$('reveal').classList.remove('hide');
   show('draw');requestAnimationFrame(paint);
 }
-$('back').onclick=()=>show('pick');
 $('reveal').onclick=finish;
 
 /* --- Einrichten --- */
