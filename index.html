@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wichteln</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, verspielt, knapp – Familienrunde, keine Erklärtexte
+   IDEA: ein Rubbellos aus dem Wichtelsack
+   PICTURE: das goldene Los selbst, groß, zum Freirubbeln
+   COLOUR and TYPE: Tannengrün, Gold, Weihnachtsrot; Fredoka
+   LAYOUT: eine ruhige Spalte, Los/Namen oben, Steuerung darunter */
+:root{color-scheme:light dark;--bg:light-dark(#f3f6f1,#0c231b);--card:light-dark(#ffffff,#123328);--ink:light-dark(#10291f,#eef5ef);--mute:light-dark(#53685d,#9fb8aa);--fir:#14543d;--gold:#e3a72f;--red:#c8102e;--line:light-dark(#d6e0d8,#24493b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Fredoka,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:560px;margin:0 auto;padding:clamp(20px,5vw,48px) 16px 48px}
+h1{font-size:clamp(34px,8vw,48px);line-height:1.05;margin:0 0 6px;font-weight:600;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 24px}
+button,input,textarea{font:inherit;color:inherit}
+.btn{min-height:48px;padding:0 22px;border-radius:14px;border:0;background:var(--fir);color:#fff;font-weight:600;cursor:pointer}
+.btn.alt{background:transparent;color:var(--ink);border:2px solid var(--line)}
+.btn:focus-visible,.name:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px}
+.chip{background:var(--card);border:2px solid var(--line);border-radius:999px;padding:6px 14px;white-space:nowrap}
+.chip b{color:var(--red);font-weight:600}
+.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.name{min-height:64px;border-radius:16px;border:2px solid var(--line);background:var(--card);font-size:19px;font-weight:500;cursor:pointer;padding:8px 12px;overflow-wrap:anywhere}
+.name:hover{border-color:var(--gold)}
+</style>
+<section id="pick" class="hide">
+  <h1>🎁 Wichteln</h1>
+  <p class="sub">Wer bist du?</p>
+  <div class="chips" id="chips"></div>
+  <div class="names" id="names"></div>
+</section>
+
+<style>
+.ticket{position:relative;height:clamp(220px,52vw,280px);border-radius:22px;background:var(--card);border:3px dashed var(--gold);display:grid;place-items:center;text-align:center;overflow:hidden;margin:6px 0 18px}
+.ticket .lbl{color:var(--mute);font-size:15px}
+.ticket .who{font-size:clamp(36px,10vw,56px);font-weight:600;line-height:1.05;color:var(--red);padding:0 12px;overflow-wrap:anywhere}
+.ticket canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;transition:opacity .6s}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+</style>
+<section id="draw" class="hide">
+  <h1 id="me"></h1>
+  <p class="sub">Rubbeln 👇</p>
+  <div class="ticket" id="ticket">
+    <div><div class="lbl">Du beschenkst</div><div class="who" id="who"></div></div>
+    <canvas id="scratch"></canvas>
+  </div>
+  <div class="chips" id="chips2"></div>
+  <div class="row">
+    <button class="btn alt" id="back">← Zurück</button>
+    <button class="btn alt" id="reveal">Aufdecken</button>
+  </div>
+</section>
+
+<style>
+label{display:block;font-weight:500;margin:0 0 6px}
+textarea,input{width:100%;font-size:16px;padding:12px 14px;border-radius:14px;border:2px solid var(--line);background:var(--card)}
+textarea{min-height:220px;resize:vertical}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin:16px 0 20px}
+.err{color:var(--red);min-height:1.5em;margin:8px 0}
+.out{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:16px;margin-top:18px}
+.out code{display:block;font-size:13px;color:var(--mute);word-break:break-all;max-height:5.5em;overflow:hidden;margin:8px 0 12px}
+@media(max-width:420px){.grid2{grid-template-columns:1fr}}
+</style>
+<section id="setup" class="hide">
+  <h1>🎁 Wichteln einrichten</h1>
+  <p class="sub">Ein Name pro Zeile</p>
+  <label for="inNames">Namen</label>
+  <textarea id="inNames" placeholder="Anna&#10;Ben&#10;Carla&#10;David"></textarea>
+  <div class="grid2">
+    <div><label for="inBudget">Budget</label><input id="inBudget" placeholder="z. B. 20 €"></div>
+    <div><label for="inDate">Bescherung am</label><input id="inDate" type="date"></div>
+  </div>
+  <button class="btn" id="go">Auslosen</button>
+  <div class="err" id="err"></div>
+  <div class="out hide" id="out">
+    <b>✅ Ausgelost – Link teilen</b>
+    <code id="link"></code>
+    <div class="row">
+      <button class="btn" id="copy">Link kopieren</button>
+      <button class="btn alt" id="open">Ansehen</button>
+    </div>
+    <p class="sub" id="frameHint" style="margin:12px 0 0"></p>
+  </div>
+</section>
+
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const K='wichtel-2026-sb';
+const enc=o=>{const b=new TextEncoder().encode(JSON.stringify(o));let h='w';b.forEach((x,i)=>h+=(x^K.charCodeAt(i%K.length)).toString(16).padStart(2,'0'));return h};
+const dec=h=>{try{if(!/^w([0-9a-f]{2})+$/.test(h))return null;const a=new Uint8Array((h.length-1)/2);for(let i=0;i<a.length;i++)a[i]=parseInt(h.substr(1+i*2,2),16)^K.charCodeAt(i%K.length);const o=JSON.parse(new TextDecoder().decode(a));return Array.isArray(o.n)&&Array.isArray(o.g)&&o.n.length===o.g.length?o:null}catch(e){return null}};
+const fmtDate=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(d||'');return m?`${+m[3]}.${+m[2]}.${m[1]}`:''};
+const inFrame=(()=>{try{return window.top!==window.self}catch(e){return true}})();
+let data=null;
+
+function chips(el){
+  el.textContent='';
+  const add=(k,v)=>{if(!v)return;const c=document.createElement('span');c.className='chip';c.append(k+' ');const b=document.createElement('b');b.textContent=v;c.append(b);el.append(c)};
+  add('💶 Budget',data.b);add('🎄 Bescherung am',fmtDate(data.d));
+}
+
+function show(id){for(const s of ['pick','draw','setup'])$(s).classList.toggle('hide',s!==id);window.scrollTo(0,0)}
+
+function route(){
+  data=dec(location.hash.slice(1));
+  if(!data){show('setup');return}
+  chips($('chips'));
+  const box=$('names');box.textContent='';
+  data.n.map((n,i)=>[n,i]).sort((a,b)=>a[0].localeCompare(b[0],'de')).forEach(([n,i])=>{
+    const b=document.createElement('button');b.className='name';b.textContent=n;b.onclick=()=>openDraw(i);box.append(b)});
+  show('pick');
+}
+
+/* --- Rubbellos --- */
+const cv=$('scratch');let ctx,down=false,moves=0,done=false;
+function paint(){
+  const r=cv.getBoundingClientRect(),dpr=window.devicePixelRatio||1;
+  cv.width=r.width*dpr;cv.height=r.height*dpr;ctx=cv.getContext('2d');ctx.scale(dpr,dpr);
+  const g=ctx.createLinearGradient(0,0,r.width,r.height);g.addColorStop(0,'#f2c55c');g.addColorStop(.5,'#d99a1e');g.addColorStop(1,'#f0bf4f');
+  ctx.globalCompositeOperation='source-over';ctx.fillStyle=g;ctx.fillRect(0,0,r.width,r.height);
+  ctx.fillStyle='rgba(255,255,255,.18)';for(let x=-r.height;x<r.width;x+=26){ctx.beginPath();ctx.moveTo(x,r.height);ctx.lineTo(x+r.height,0);ctx.lineTo(x+r.height+10,0);ctx.lineTo(x+10,r.height);ctx.fill()}
+  ctx.fillStyle='#5a3a00';ctx.font='600 26px Fredoka, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('✨ Hier rubbeln ✨',r.width/2,r.height/2);
+  ctx.globalCompositeOperation='destination-out';
+}
+function rub(e){
+  if(!down||done)return;const r=cv.getBoundingClientRect();
+  ctx.beginPath();ctx.arc(e.clientX-r.left,e.clientY-r.top,24,0,Math.PI*2);ctx.fill();
+  if(++moves%8===0)check();
+}
+function check(){
+  const d=ctx.getImageData(0,0,cv.width,cv.height).data;let clear=0,t=0;
+  for(let i=3;i<d.length;i+=64){t++;if(d[i]===0)clear++}
+  if(clear/t>.45)finish();
+}
+function finish(){done=true;cv.style.opacity='0';cv.style.pointerEvents='none';$('reveal').classList.add('hide')}
+cv.addEventListener('pointerdown',e=>{down=true;cv.setPointerCapture(e.pointerId);rub(e)});
+cv.addEventListener('pointermove',rub);
+cv.addEventListener('pointerup',()=>{down=false;if(!done)check()});
+cv.addEventListener('pointercancel',()=>down=false);
+
+function openDraw(i){
+  $('me').textContent='Hallo '+data.n[i]+'!';
+  $('who').textContent=data.n[data.g[i]];
+  chips($('chips2'));
+  done=false;moves=0;cv.style.opacity='1';cv.style.pointerEvents='';$('reveal').classList.remove('hide');
+  show('draw');requestAnimationFrame(paint);
+}
+$('back').onclick=()=>show('pick');
+$('reveal').onclick=finish;
+
+/* --- Einrichten --- */
+$('go').onclick=()=>{
+  const names=[...new Set($('inNames').value.split('\n').map(s=>s.trim()).filter(Boolean))];
+  if(names.length<3){$('err').textContent='Mindestens 3 Namen.';return}
+  $('err').textContent='';
+  const o=names.map((_,i)=>i);
+  for(let i=o.length-1;i>0;i--){const j=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1);[o[i],o[j]]=[o[j],o[i]]}
+  const g=new Array(names.length);o.forEach((p,k)=>g[p]=o[(k+1)%o.length]);
+  const code=enc({n:names,g,b:$('inBudget').value.trim(),d:$('inDate').value});
+  const url=location.href.split('#')[0]+'#'+code;
+  history.replaceState(null,'','#'+code);
+  $('link').textContent=inFrame?'Link steht jetzt oben in der Adresszeile':url;
+  $('copy').classList.toggle('hide',inFrame);
+  $('frameHint').textContent=inFrame?'Teilen → Link kopieren':'';
+  $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(url);$('copy').textContent='Kopiert ✓'}catch(e){$('copy').textContent='Bitte Link markieren'}};
+  $('out').classList.remove('hide');
+};
+$('open').onclick=route;
+addEventListener('hashchange',route);
+addEventListener('resize',()=>{if(!$('draw').classList.contains('hide')&&!done)paint()});
+route();
+}
+</script>
+</body>
+</html>
